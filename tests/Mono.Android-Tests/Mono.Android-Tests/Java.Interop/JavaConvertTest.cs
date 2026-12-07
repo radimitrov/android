@@ -161,7 +161,7 @@ namespace Java.InteropTests
 				var reference = values.PeerReference;
 				var converted = JniEnvironment.Runtime.ValueManager.GetValue<IList<bool>> (ref reference, JniObjectReferenceOptions.Copy);
 
-				CollectionAssert.AreEqual (new [] { true, false }, converted.ToArray ());
+				Assert.AreSequenceEqual (new [] { true, false }, converted.ToArray ());
 			}
 		}
 
@@ -194,7 +194,7 @@ namespace Java.InteropTests
 			var reference = new JniObjectReference (JNIEnv.NewArray (new [] { true, false }), JniObjectReferenceType.Local);
 			var converted = JniEnvironment.Runtime.ValueManager.GetValue<IList<bool>> (ref reference, JniObjectReferenceOptions.CopyAndDispose);
 
-			CollectionAssert.AreEqual (new [] { true, false }, converted.ToArray ());
+			Assert.AreSequenceEqual (new [] { true, false }, converted.ToArray ());
 		}
 
 		[TestMethod]
@@ -588,11 +588,60 @@ namespace Java.InteropTests
 				try {
 					var convertedType = converted.GetType ();
 					Assert.AreEqual (typeof (JavaDictionary<,>), convertedType.GetGenericTypeDefinition ());
-					CollectionAssert.AreEqual (new [] { typeof (int?), typeof (string) }, convertedType.GetGenericArguments ());
+					Assert.AreSequenceEqual (new [] { typeof (int?), typeof (string) }, convertedType.GetGenericArguments ());
 
 					var dictionary = (IDictionary<int?, string>) converted;
 					Assert.AreEqual ("one", dictionary [1]);
 					Assert.AreEqual ("null", dictionary [null]);
+				} finally {
+					(converted as IDisposable)?.Dispose ();
+				}
+			}
+		}
+
+		// Cover conversion and constructor mapping for a reference key and value-type value.
+		[TestMethod]
+		[TestCategory ("NativeAOTTrimmable")]
+		public void FromJniHandle_IDictionaryStringInt32 ()
+		{
+			using (var source = new JavaDictionary ()) {
+				source.Add ("one", 1);
+				source.Add ("two", 2);
+
+				var converted = InvokeJavaConvertFromJniHandle (typeof (IDictionary<string, int>), source.Handle, JniHandleOwnership.DoNotTransfer);
+				try {
+					var convertedType = converted.GetType ();
+					Assert.AreEqual (typeof (JavaDictionary<,>), convertedType.GetGenericTypeDefinition ());
+					Assert.AreSequenceEqual (new [] { typeof (string), typeof (int) }, convertedType.GetGenericArguments ());
+
+					var dictionary = (IDictionary<string, int>) converted;
+					Assert.AreEqual (1, dictionary ["one"]);
+					Assert.AreEqual (2, dictionary ["two"]);
+				} finally {
+					(converted as IDisposable)?.Dispose ();
+				}
+			}
+		}
+
+		// JavaDictionaryTest independently roots the reference-key int template;
+		// keep the bool? wrapper open to exercise the mixed-key exemplar instead.
+		[TestMethod]
+		[TestCategory ("NativeAOTTrimmable")]
+		public void FromJniHandle_IDictionaryStringNullableBoolean ()
+		{
+			using (var source = new JavaDictionary ()) {
+				source.Add ("present", true);
+				source.Add ("null", null);
+
+				var converted = InvokeJavaConvertFromJniHandle (typeof (IDictionary<string, bool?>), source.Handle, JniHandleOwnership.DoNotTransfer);
+				try {
+					var convertedType = converted.GetType ();
+					Assert.AreEqual (typeof (JavaDictionary<,>), convertedType.GetGenericTypeDefinition ());
+					Assert.AreSequenceEqual (new [] { typeof (string), typeof (bool?) }, convertedType.GetGenericArguments ());
+
+					var dictionary = (IDictionary<string, bool?>) converted;
+					Assert.AreEqual ((bool?) true, dictionary ["present"]);
+					Assert.IsNull (dictionary ["null"]);
 				} finally {
 					(converted as IDisposable)?.Dispose ();
 				}
@@ -698,7 +747,7 @@ namespace Java.InteropTests
 				try {
 					var convertedType = converted.GetType ();
 					Assert.AreEqual (expectedWrapperDefinition, convertedType.GetGenericTypeDefinition ());
-					CollectionAssert.AreEqual (targetType.GetGenericArguments (), convertedType.GetGenericArguments ());
+					Assert.AreSequenceEqual (targetType.GetGenericArguments (), convertedType.GetGenericArguments ());
 					Assert.IsTrue (targetType.IsInstanceOfType (converted));
 				} finally {
 					(converted as IDisposable)?.Dispose ();

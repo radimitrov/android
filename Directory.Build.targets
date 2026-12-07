@@ -1,5 +1,9 @@
 <Project>
 
+  <PropertyGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion.TrimStart('v')), '12.0')) ">
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+
   <PropertyGroup>
     <!-- 10.0.301 fixes SourceLink for worktrees with packed refs. -->
     <SourceLinkGitHubPackageVersion Condition=" '$(SourceLinkGitHubPackageVersion)' == '' ">10.0.301</SourceLinkGitHubPackageVersion>

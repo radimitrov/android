@@ -113,6 +113,8 @@ namespace MonoDroid.Generation
 				IsKotlinInlineClass = elem.XGetAttribute ("kotlin-inline-class") == "true",
 				KotlinInlineClassUnderlyingJniType = elem.XGetAttribute ("kotlin-inline-class-underlying-jni-type"),
 				KotlinInlineClassHasInit = elem.XGetAttribute ("kotlin-inline-class-has-init") == "true",
+				IsKotlinCompanion = elem.XGetAttribute ("kotlin-companion") == "true",
+				KotlinDataClassComponents = elem.XGetAttribute ("kotlin-data-class-components") is { Length: > 0 } components ? components.Split (',') : null,
 				PeerConstructorPartialMethod = elem.XGetAttribute ("peerConstructorPartialMethod"),
 				// Only use an explicitly set XML attribute
 				Unnest = elem.XGetAttribute ("unnest") == "true" ? true :
@@ -200,6 +202,8 @@ namespace MonoDroid.Generation
 			}
 
 			ctor.Name = EnsureValidIdentifer (ctor.Name);
+
+			SetKotlinDefaultArguments (ctor, elem);
 
 			// If declaring type was deprecated earlier than member, use the type's deprecated-since
 			if (declaringType.DeprecatedSince.HasValue && declaringType.DeprecatedSince < ctor.DeprecatedSince.GetValueOrDefault (default))
@@ -395,6 +399,10 @@ namespace MonoDroid.Generation
 				ManagedOverride = elem.XGetAttribute ("managedOverride"),
 				ManagedReturn = elem.XGetAttribute ("managedReturn"),
 				KotlinInlineClassReturnJniType = elem.Attribute ("kotlin-inline-class-return-jni-type") != null ? elem.XGetAttribute ("kotlin-inline-class-return-jni-type") : null,
+				KotlinSuspendReturnType = elem.Attribute ("kotlin-suspend-return-type")?.Value,
+				KotlinFlowElementType = elem.Attribute ("kotlin-flow-element-type")?.Value,
+				IsKotlinExtension = elem.XGetAttribute ("kotlin-extension") == "true",
+				KotlinExtensionReceiverType = elem.XGetAttribute ("kotlin-extension-receiver-type"),
 				PropertyNameOverride = elem.XGetAttribute ("propertyName"),
 				Return = elem.XGetAttribute ("return"),
 				ReturnNotNull = elem.XGetAttribute ("return-not-null") == "true",
@@ -430,6 +438,8 @@ namespace MonoDroid.Generation
 
 			method.Name = EnsureValidIdentifer (method.Name);
 
+			SetKotlinDefaultArguments (method, elem);
+
 			method.FillReturnType ();
 
 			// If declaring type was deprecated earlier than member, use the type's deprecated-since
@@ -440,6 +450,16 @@ namespace MonoDroid.Generation
 			SetLineInfo (method, elem, options);
 
 			return method;
+		}
+
+		static void SetKotlinDefaultArguments (MethodBase method, XElement elem)
+		{
+			var signature = elem.XGetAttribute ("kotlin-default-jni-signature");
+			var parameters = elem.XGetAttribute ("kotlin-default-parameters");
+			if (string.IsNullOrEmpty (signature) || string.IsNullOrEmpty (parameters))
+				return;
+			method.KotlinDefaultJniSignature = signature;
+			method.KotlinDefaultParameters = parameters.Split (',').Select (p => int.Parse (p, System.Globalization.CultureInfo.InvariantCulture)).ToArray ();
 		}
 
 		public static Parameter CreateParameter (XElement elem, CodeGenerationOptions options = null)
@@ -455,6 +475,7 @@ namespace MonoDroid.Generation
 			var result = new Parameter (name, enum_type ?? java_type, enum_type ?? managed_type, enum_type != null, java_type, not_null) {
 				JniTypeOverride = elem.XGetAttribute ("managed-jni-type"),
 				KotlinInlineClassJniType = kotlin_inline_jni,
+				KotlinFunctionType = elem.Attribute ("kotlin-function-type")?.Value,
 			};
 			if (elem.Attribute ("sender") != null)
 				result.IsSender = true;

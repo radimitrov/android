@@ -1,5 +1,6 @@
 using Mono.Cecil;
-using NUnit.Framework;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.VisualStudio.TestTools.UnitTesting.Combinatorial;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,11 +15,12 @@ using Xamarin.Android.Tasks;
 
 namespace Xamarin.Android.Build.Tests
 {
-	[Parallelizable (ParallelScope.Children)]
+	[TestClass]
 	public class BindingBuildTest : BaseTest
 	{
-		[Test]
-		public void DotNetBuildBinding ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void DotNetBuildBinding ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -59,7 +61,7 @@ namespace Xamarin.Android.Build.Tests
 			Assert.IsTrue (builder.Build (proj), "`dotnet build` should succeed");
 
 			var assemblyPath = Path.Combine (Root, builder.ProjectDirectory, proj.OutputPath, "UnnamedProject.dll");
-			FileAssert.Exists (assemblyPath);
+			Assert.IsTrue (File.Exists (assemblyPath));
 			using (var assembly = AssemblyDefinition.ReadAssembly (assemblyPath)) {
 				var typeName = "MSBuildTest.JavaSourceJarTest";
 				var type = assembly.MainModule.GetType (typeName);
@@ -70,7 +72,7 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
+		[TestMethod]
 		public void UnmanagedCallersOnlyCallbacksUseDefaultTypeMap ()
 		{
 			var proj = new XamarinAndroidBindingProject {
@@ -86,7 +88,7 @@ namespace Xamarin.Android.Build.Tests
 			Assert.IsTrue (builder.Build (proj), "The experimental callback format should work with the default trimmable typemap.");
 		}
 
-		[Test]
+		[TestMethod]
 		public void UnmanagedCallersOnlyCallbacksInvalidateGeneratedBindings ()
 		{
 			var proj = new XamarinAndroidBindingProject {
@@ -145,8 +147,8 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
 		public void BindingLibraryIncremental (string classParser, AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
@@ -188,7 +190,7 @@ namespace Xamarin.Android.Build.Tests
 
 				Assert.IsTrue (b.DesignTimeBuild (proj, target: "UpdateGeneratedFiles"), "DTB should have succeeded.");
 				var cs_file = Path.Combine (Root, b.ProjectDirectory, proj.IntermediateOutputPath, "generated", "src", "Com.Larvalabs.Svgandroid.SVGParser.cs");
-				FileAssert.Exists (cs_file);
+				Assert.IsTrue (File.Exists (cs_file));
 				Assert.IsTrue (b.Build (proj, doNotCleanupOnUpdate: true, saveProject: false), "third build should succeed");
 				foreach (var target in targets) {
 					Assert.IsTrue (b.Output.IsTargetSkipped (target, defaultIfNotUsed: true), $"`{target}` should be skipped on second build!");
@@ -196,7 +198,7 @@ namespace Xamarin.Android.Build.Tests
 				// Fast Update Check Build
 				Assert.IsTrue (b.DesignTimeBuild (proj, target: "PrepareResources;_GenerateCompileInputs"), "DTB should have succeeded.");
 				cs_file = Path.Combine (Root, b.ProjectDirectory, proj.IntermediateOutputPath, "generated", "src", "Com.Larvalabs.Svgandroid.SVGParser.cs");
-				FileAssert.Exists (cs_file);
+				Assert.IsTrue (File.Exists (cs_file));
 				Assert.IsTrue (b.Build (proj, doNotCleanupOnUpdate: true, saveProject: false), "forth build should succeed");
 				foreach (var target in targets) {
 					Assert.IsTrue (b.Output.IsTargetSkipped (target, defaultIfNotUsed: true), $"`{target}` should be skipped on second build!");
@@ -205,8 +207,8 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
 		public void CleanBasicBindingLibrary (string classParser, AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
@@ -234,12 +236,12 @@ namespace Xamarin.Android.Build.Tests
 				};
 				var files = Directory.GetFiles (Path.Combine (Root, b.ProjectDirectory, proj.IntermediateOutputPath), "*", SearchOption.AllDirectories)
 					.Where (x => !ignoreFiles.Any (i => Path.GetFileName (x).Contains (i)));
-				CollectionAssert.IsEmpty (files, $"{proj.IntermediateOutputPath} should have no files.");
+				Assert.IsEmpty (files, $"{proj.IntermediateOutputPath} should have no files.");
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
 		public void BuildAarBindingLibraryStandalone (string classParser, AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
@@ -262,12 +264,12 @@ namespace Xamarin.Android.Build.Tests
 			proj.AndroidClassParser = classParser;
 			using (var b = CreateDllBuilder ()) {
 				Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
-				FileAssert.Exists (Path.Combine (Root, b.ProjectDirectory, proj.OutputPath, "material-menu-1.1.0.aar"));
+				Assert.IsTrue (File.Exists (Path.Combine (Root, b.ProjectDirectory, proj.OutputPath, "material-menu-1.1.0.aar")));
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
 		public void BuildAarBindigLibraryWithNuGetPackageOfJar (string classParser, AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
@@ -294,9 +296,8 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
-		[NonParallelizable]
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
 		public void BuildLibraryZipBindingLibraryWithAarOfJar (string classParser, AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
@@ -321,9 +322,10 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		[Category ("Minor")]
-		public void BindByteArrayInMethodParameter ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		[TestCategory ("Minor")]
+		public void BindByteArrayInMethodParameter ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -342,8 +344,9 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		public void MergeAndroidManifest ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void MergeAndroidManifest ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -378,8 +381,9 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		public void AnnotationSupport ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void AnnotationSupport ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -396,13 +400,14 @@ namespace Xamarin.Android.Build.Tests
 			using (var bindingBuilder = CreateDllBuilder ()) {
 				Assert.IsTrue (bindingBuilder.Build (binding), "binding build failed");
 				var cs_file = Path.Combine (Root, bindingBuilder.ProjectDirectory, "obj", "Release", "generated", "src", "Com.Example.Atsushi.Mylibrary.AnnotSample.cs");
-				FileAssert.Exists (cs_file);
-				StringAssert.Contains ("IntDef", File.ReadAllText (cs_file));
+				Assert.IsTrue (File.Exists (cs_file));
+				Assert.Contains ("IntDef", File.ReadAllText (cs_file));
 			}
 		}
 
-		[Test]
-		public void BindingCustomJavaApplicationClass ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void BindingCustomJavaApplicationClass ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -431,8 +436,9 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		public void BindngFilterUnsupportedNativeAbiLibraries ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void BindngFilterUnsupportedNativeAbiLibraries ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -462,8 +468,9 @@ namespace Xamarin.Android.Build.Tests
 			}
 		}
 
-		[Test]
-		public void BindingCheckHiddenFiles ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void BindingCheckHiddenFiles ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -499,25 +506,26 @@ namespace Xamarin.Android.Build.Tests
 				using (var b = CreateApkBuilder (Path.Combine (path, proj.ProjectName))) {
 					Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
 					var assemblyMap = b.Output.GetIntermediaryPath (Path.Combine ("lp", "map.cache"));
-					FileAssert.Exists (assemblyMap);
+					Assert.IsTrue (File.Exists (assemblyMap));
 					var libraryProjects = Path.Combine (Root, b.ProjectDirectory, proj.IntermediateOutputPath, "lp");
 					var assemblyIdentityMap = b.Output.GetAssemblyMapCache ();
 					var assemblyIdentityName = "mylibrary.aar";
 					var assemblyIdentity = assemblyIdentityMap.IndexOf (assemblyIdentityName).ToString ();
 					var dsStorePath = Path.Combine (libraryProjects, assemblyIdentity, "jl");
-					DirectoryAssert.Exists (dsStorePath);
-					FileAssert.DoesNotExist (Path.Combine (dsStorePath, ".DS_Store"));
-					DirectoryAssert.DoesNotExist (Path.Combine (dsStorePath, "_MACOSX"));
+					Assert.IsTrue (Directory.Exists (dsStorePath));
+					Assert.IsFalse (File.Exists (Path.Combine (dsStorePath, ".DS_Store")));
+					Assert.IsFalse (Directory.Exists (Path.Combine (dsStorePath, "_MACOSX")));
 					var svgJarDir = Path.Combine (libraryProjects, assemblyIdentityMap.IndexOf ($"{binding.ProjectName}.aar").ToString (), "jl", "libs");
-					DirectoryAssert.Exists (svgJarDir);
+					Assert.IsTrue (Directory.Exists (svgJarDir));
 					var jarFiles = Directory.GetFiles (svgJarDir, "*.jar");
 					Assert.AreEqual (1, jarFiles.Length, $"Expected 1 .jar file in {svgJarDir}");
 				}
 			}
 		}
 
-		[Test]
-		public void BindingEmbeddedJar ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void BindingEmbeddedJar ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -571,8 +579,9 @@ namespace Foo {
 			}
 		}
 
-		[Test]
-		public void AndroidLibraryPackMetadataIsPreservedInNuGet ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void AndroidLibraryPackMetadataIsPreservedInNuGet ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -598,7 +607,7 @@ namespace Foo {
 				Assert.IsTrue (bindingBuilder.Build (binding), "`Pack` should succeed");
 
 				var nupkgPath = Path.Combine (Root, bindingBuilder.ProjectDirectory, binding.OutputPath, "UnnamedProject.1.0.0.nupkg");
-				FileAssert.Exists (nupkgPath);
+				Assert.IsTrue (File.Exists (nupkgPath));
 				using (var nupkg = ZipFile.OpenRead (nupkgPath)) {
 					var aarEntry = nupkg.Entries.Single (entry => entry.FullName.EndsWith ("/UnnamedProject.aar", StringComparison.Ordinal));
 					using var aarStream = new MemoryStream ();
@@ -612,10 +621,11 @@ namespace Foo {
 			}
 		}
 
-		[Test]
+		[TestMethod]
+		[CombinatorialData]
 		public void BindFalseAndroidLibraryResolvesGeneratorTypes (
-			[Values (".jar", ".aar")] string extension,
-			[Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+			[CombinatorialValues (".jar", ".aar")] string extension,
+			[CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -663,13 +673,13 @@ public class UsesDependency {
 			using var builder = CreateDllBuilder ();
 			Assert.IsTrue (builder.Build (binding), "Binding build should have succeeded.");
 			var apiXml = builder.Output.GetIntermediaryPath ("api.xml");
-			FileAssert.Exists (apiXml);
+			Assert.IsTrue (File.Exists (apiXml));
 			var referenceApiXml = $"{apiXml}.reference.class-parse";
-			FileAssert.Exists (referenceApiXml);
+			Assert.IsTrue (File.Exists (referenceApiXml));
 			File.Delete (referenceApiXml);
 			Assert.IsTrue (builder.Build (binding, doNotCleanupOnUpdate: true, saveProject: false), "Missing reference API recovery build should have succeeded.");
-			FileAssert.Exists (referenceApiXml);
-			StringAssert.Contains ("com.xamarin.android.test.msbuildtest.JavaSourceJarTest", File.ReadAllText (apiXml),
+			Assert.IsTrue (File.Exists (referenceApiXml));
+			Assert.Contains ("com.xamarin.android.test.msbuildtest.JavaSourceJarTest", File.ReadAllText (apiXml),
 				"Bind='false' dependency types should be available while resolving the generated API.");
 			var generatedSourceDirectory = Path.Combine (Root, builder.ProjectDirectory, binding.IntermediateOutputPath, "generated", "src");
 			var generatedSources = Directory.EnumerateFiles (generatedSourceDirectory, "*.cs", SearchOption.AllDirectories).ToArray ();
@@ -689,8 +699,9 @@ public class UsesDependency {
 			return stream.ToArray ();
 		}
 
-		[Test]
-		public void RemoveEventHandlerResolution ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void RemoveEventHandlerResolution ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -718,8 +729,9 @@ public class UsesDependency {
 			}
 		}
 
-		[Test]
-		public void JavaSourceJar ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void JavaSourceJar ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -757,7 +769,7 @@ public class UsesDependency {
 			}
 		}
 
-		[Test]
+		[TestMethod]
 		public void DocumentationFileGeneratedByDefault ()
 		{
 			var binding = new XamarinAndroidBindingProject ();
@@ -766,13 +778,14 @@ public class UsesDependency {
 			Assert.IsTrue (builder.Build (binding), "binding build should have succeeded");
 
 			var documentationPath = Path.Combine (Root, builder.ProjectDirectory, binding.OutputPath, $"{binding.ProjectName}.xml");
-			FileAssert.Exists (documentationPath);
+			Assert.IsTrue (File.Exists (documentationPath));
 		}
 
-		[TestCase ("Build", "false", false)]
-		[TestCase ("Pack", "false", false)]
-		[TestCase ("Build", "false", true)]
-		[TestCase ("Build", "", true)]
+		[TestMethod]
+		[DataRow ("Build", "false", false)]
+		[DataRow ("Pack", "false", false)]
+		[DataRow ("Build", "false", true)]
+		[DataRow ("Build", "", true)]
 		public void DisableDocumentationFile (string target, string generateDocumentationFile, bool setInDirectoryBuildTargets)
 		{
 			var binding = new XamarinAndroidBindingProject ();
@@ -794,11 +807,11 @@ public class UsesDependency {
 			Assert.IsTrue (builder.Build (binding), $"binding {target} should have succeeded");
 
 			var documentationPath = Path.Combine (Root, builder.ProjectDirectory, binding.OutputPath, $"{binding.ProjectName}.xml");
-			FileAssert.DoesNotExist (documentationPath);
+			Assert.IsFalse (File.Exists (documentationPath));
 
 			if (target == "Pack") {
 				var packagePath = Path.Combine (Root, builder.ProjectDirectory, binding.OutputPath, $"{binding.ProjectName}.1.0.0.nupkg");
-				FileAssert.Exists (packagePath);
+				Assert.IsTrue (File.Exists (packagePath));
 				using var package = ZipHelper.OpenZip (packagePath);
 				Assert.IsFalse (
 					package.Entries.Any (entry => entry.FullName.EndsWith ($"/{binding.ProjectName}.xml", StringComparison.OrdinalIgnoreCase)),
@@ -806,8 +819,9 @@ public class UsesDependency {
 			}
 		}
 
-		[Test]
-		public void AppWithSingleJar ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void AppWithSingleJar ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -831,7 +845,7 @@ public class UsesDependency {
 
 			var assemblyPath = Path.Combine (Root, builder.ProjectDirectory, proj.OutputPath, $"{proj.ProjectName}.dll");
 			var typeName = "Com.Xamarin.Android.Test.Msbuildtest.JavaSourceJarTest";
-			FileAssert.Exists (assemblyPath);
+			Assert.IsTrue (File.Exists (assemblyPath));
 			using (var assembly = AssemblyDefinition.ReadAssembly (assemblyPath)) {
 				Assert.IsNotNull (assembly.MainModule.GetType (typeName), $"{assemblyPath} should contain {typeName}");
 			}
@@ -841,15 +855,15 @@ public class UsesDependency {
 			Directory.Delete (Path.Combine (Root, builder.ProjectDirectory, "Jars"), recursive: true);
 			Assert.IsTrue (builder.Build (proj), "second build should succeed");
 
-			FileAssert.Exists (assemblyPath);
+			Assert.IsTrue (File.Exists (assemblyPath));
 			using (var assembly = AssemblyDefinition.ReadAssembly (assemblyPath)) {
 				Assert.IsNull (assembly.MainModule.GetType (typeName), $"{assemblyPath} should *not* contain {typeName}");
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
-		public void DesignTimeBuild (string classParser, [Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
+		public void DesignTimeBuild (string classParser, [CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -868,20 +882,20 @@ public class UsesDependency {
 
 				var intermediate = Path.Combine (Root, b.ProjectDirectory, proj.IntermediateOutputPath);
 				var api_xml = Path.Combine (intermediate, "api.xml");
-				FileAssert.Exists (api_xml);
+				Assert.IsTrue (File.Exists (api_xml));
 				var xml = XDocument.Load (api_xml);
 				var element = xml.Element ("api");
 				Assert.IsNotNull (element, "api.xml should contain an `api` element!");
 				Assert.IsTrue (element.HasElements, "api.xml should contain elements!");
 
 				var sourceFile = Path.Combine (intermediate, "generated", "src", "Com.Balysv.Material.Drawable.Menu.MaterialMenuView.cs");
-				FileAssert.Exists (sourceFile, $"'{sourceFile}' should have been generated.");
+				Assert.IsTrue (File.Exists (sourceFile), $"'{sourceFile}' should have been generated.");
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
-		public void NullableReferenceTypes (string classParser, [Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
+		public void NullableReferenceTypes (string classParser, [CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -903,14 +917,14 @@ public class UsesDependency {
 
 				var cs_file = b.Output.GetIntermediaryPath (
 					Path.Combine ("generated", "src", "Com.Xamarin.Android.Test.Msbuildtest.JavaSourceJarTest.cs"));
-				FileAssert.Exists (cs_file);
-				StringAssert.Contains ("string? Greet", File.ReadAllText (cs_file));
+				Assert.IsTrue (File.Exists (cs_file));
+				Assert.Contains ("string? Greet", File.ReadAllText (cs_file));
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
-		public void BindDefaultInterfaceMethods (string classParser, [Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
+		public void BindDefaultInterfaceMethods (string classParser, [CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -970,9 +984,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			}
 		}
 
-		[Test]
-		[TestCaseSource (nameof (Get_ClassParseOptions))]
-		public void NothingToBind (string classParser, [Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DynamicData (nameof (Get_ClassParseOptions))]
+		public void NothingToBind (string classParser, [CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -989,8 +1003,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			}
 		}
 
-		[Test]
-		public void BindingWithAndroidJavaSource ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void BindingWithAndroidJavaSource ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -1040,7 +1055,7 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 				Assert.IsTrue (libBuilder.Build (lib), "Library build should have succeeded.");
 				var generatedCode = Path.Combine (Root, libBuilder.ProjectDirectory, lib.IntermediateOutputPath,
 					"generated", "src", "Com.Xamarin.Android.Test.Msbuildtest.JavaSourceTestExtension.cs");
-				FileAssert.Exists (generatedCode, $"'{generatedCode}' should have been generated.");
+				Assert.IsTrue (File.Exists (generatedCode), $"'{generatedCode}' should have been generated.");
 				StringAssertEx.ContainsText (File.ReadAllLines (generatedCode), "public virtual string GreetWithQuestion (string name, global::Java.Util.Date date, string question)");
 				var generatedIface = Path.Combine (Root, libBuilder.ProjectDirectory, lib.IntermediateOutputPath,
 					"generated", "src", "Com.Xamarin.Android.Test.Msbuildtest.IJavaSourceTestInterface.cs");
@@ -1048,9 +1063,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 				Assert.IsTrue (libBuilder.Build (lib), "Library build should have succeeded.");
 				Assert.IsTrue (libBuilder.Output.IsTargetSkipped ("_CompileBindingJava", defaultIfNotUsed: true), $"`_CompileBindingJava` should be skipped on second build!");
 				Assert.IsTrue (libBuilder.Output.IsTargetSkipped ("_ClearGeneratedManagedBindings", defaultIfNotUsed: true), $"`_ClearGeneratedManagedBindings` should be skipped on second build!");
-				FileAssert.Exists (generatedCode, $"'{generatedCode}' should have not be deleted on second build.");
+				Assert.IsTrue (File.Exists (generatedCode), $"'{generatedCode}' should have not be deleted on second build.");
 				Assert.IsTrue (libBuilder.DesignTimeBuild (lib, target: "UpdateGeneratedFiles"), "DTB should have succeeded.");
-				FileAssert.Exists (generatedCode, $"'{generatedCode}' should have not be deleted on DTB build.");
+				Assert.IsTrue (File.Exists (generatedCode), $"'{generatedCode}' should have not be deleted on DTB build.");
 				Assert.IsTrue (appBuilder.Build (app), "App build should have succeeded.");
 				appBuilder.Target = "SignAndroidPackage";
 				Assert.IsTrue (appBuilder.Build (app), "App SignAndroidPackage should have succeeded.");
@@ -1059,9 +1074,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 				var intermediate = Path.Combine (Root, appBuilder.ProjectDirectory, app.IntermediateOutputPath);
 				var lpPath = Path.Combine ("1", "jl", "libs", $"{hash}.jar");
 				var jar = Path.Combine (intermediate, "lp", lpPath);
-				FileAssert.Exists (jar, $"'{jar}' should have been generated.");
+				Assert.IsTrue (File.Exists (jar), $"'{jar}' should have been generated.");
 				var dexFile = Path.Combine (intermediate, "android", "bin", "classes.dex");
-				FileAssert.Exists (dexFile);
+				Assert.IsTrue (File.Exists (dexFile));
 				string className = "Lcom/xamarin/android/test/msbuildtest/JavaSourceJarTest;";
 				Assert.IsTrue (DexUtils.ContainsClass (className, dexFile, AndroidSdkPath), $"`{dexFile}` should include `{className}`!");
 				className = "Lcom/xamarin/android/test/msbuildtest/JavaSourceTestExtension;";
@@ -1070,8 +1085,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			}
 		}
 
-		[Test]
-		public void LibraryProjectZipWithLint ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void LibraryProjectZipWithLint ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			const bool isRelease = true;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -1112,8 +1128,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 		/// <summary>
 		/// Tests two .aar files with r-classes.jar, repackaged.jar
 		/// </summary>
-		[Test]
-		public void CheckDuplicateJavaLibraries ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[CombinatorialData]
+		public void CheckDuplicateJavaLibraries ([CombinatorialValues (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
 		{
 			bool isRelease = runtime == AndroidRuntime.NativeAOT;
 			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
@@ -1174,35 +1191,32 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			Assert.IsTrue (appBuilder.Build (app), "App build should have succeeded.");
 		}
 
-		[Test]
-		[NonParallelizable] // All tests are accessing the same .pom file
-		public void AndroidMavenLibrary ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DoNotParallelize] // All tests are accessing the same .pom file
+		public void AndroidMavenLibrary ()
 		{
-			bool isRelease = runtime == AndroidRuntime.NativeAOT;
-			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
-				return;
-			}
 			// Test that <AndroidMavenLibrary> downloads .jar from Maven and successfully binds it
 			var item = new BuildItem ("AndroidMavenLibrary", "com.google.auto.value:auto-value-annotations");
 			item.Metadata.Add ("Version", "1.10.4");
 			item.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
 
 			var proj = new XamarinAndroidBindingProject {
-				IsRelease = isRelease,
+				IsRelease = true,
 				Jars = { item }
 			};
-			proj.SetRuntime (runtime);
+			proj.SetRuntime (AndroidRuntime.CoreCLR);
 
 			using (var b = CreateDllBuilder ()) {
 				Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
 
 				// Ensure the generated file exists
 				var cs_file = b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Com.Google.Auto.Value.AutoValueAttribute.cs"));
-				FileAssert.Exists (cs_file);
+				Assert.IsTrue (File.Exists (cs_file));
 			}
 		}
 
-		[Test]
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
 		public void AndroidMavenLibrary_KotlinValueClasses ()
 		{
 			// androidx.compose.ui:ui-unit has `@JvmInline value class Dp(val value: Float)`
@@ -1236,16 +1250,16 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			Assert.IsTrue (textBuilder.Build (text), "UiText build should have succeeded.");
 
 			var dp = File.ReadAllText (unitBuilder.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Compose.UI.Unit.Dp.cs")));
-			StringAssert.Contains ("readonly partial struct Dp", dp);
-			StringAssert.Contains ("[global::Android.Runtime.Register (\"androidx/compose/ui/unit/Dp\", DoNotGenerateAcw=true)]", dp);
+			Assert.Contains ("readonly partial struct Dp", dp);
+			Assert.Contains ("[global::Android.Runtime.Register (\"androidx/compose/ui/unit/Dp\", DoNotGenerateAcw=true)]", dp);
 
 			var dpKt = File.ReadAllText (unitBuilder.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Compose.UI.Unit.DpKt.cs")));
-			StringAssert.Contains ("Dp CoerceAtLeast (global::Androidx.Compose.UI.Unit.Dp obj, global::Androidx.Compose.UI.Unit.Dp minimumValue)", dpKt);
-			StringAssert.Contains ("DpSize Lerp (global::Androidx.Compose.UI.Unit.DpSize start, global::Androidx.Compose.UI.Unit.DpSize stop, float fraction)", dpKt);
+			Assert.Contains ("Dp CoerceAtLeast (global::Androidx.Compose.UI.Unit.Dp obj, global::Androidx.Compose.UI.Unit.Dp minimumValue)", dpKt);
+			Assert.Contains ("DpSize Lerp (global::Androidx.Compose.UI.Unit.DpSize start, global::Androidx.Compose.UI.Unit.DpSize stop, float fraction)", dpKt);
 
 			// TextUnit comes from the UiUnit assembly.
 			var textIndent = File.ReadAllText (textBuilder.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Compose.UI.Text.Style.TextIndent.cs")));
-			StringAssert.Contains ("global::Androidx.Compose.UI.Unit.TextUnit FirstLine", textIndent);
+			Assert.Contains ("global::Androidx.Compose.UI.Unit.TextUnit FirstLine", textIndent);
 
 			static BuildItem CreateMavenLibrary (string artifact)
 			{
@@ -1257,14 +1271,98 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			}
 		}
 
-		[Test]
-		public void AndroidMavenLibrary_FailsDueToUnverifiedDependency ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinSuspendFunctionsAsTasks ()
 		{
-			bool isRelease = runtime == AndroidRuntime.NativeAOT;
-			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
-				return;
-			}
+			// kotlinx-coroutines-android has a real Kotlin `suspend` API: `suspend fun awaitFrame(): Long`.
+			var library = new BuildItem ("AndroidMavenLibrary", "org.jetbrains.kotlinx:kotlinx-coroutines-android");
+			library.Metadata.Add ("Version", "1.10.2");
+			library.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
 
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { library },
+				PackageReferences = {
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core.Jvm", Version = "1.10.2.3" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+				},
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var code = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Kotlinx.Coroutines.Android.HandlerDispatcherKt.cs")));
+			Assert.Contains ("public static global::System.Threading.Tasks.Task<long> AwaitFrameAsync (global::System.Threading.CancellationToken cancellationToken = default)", code);
+
+			// The binding references kotlinx.coroutines, so cancellation uses a `Job`.
+			var helper = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "__KotlinCoroutines__.cs")));
+			Assert.Contains ("JobKt.Job (null)", helper);
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinFlowsAsAsyncEnumerables ()
+		{
+			// datastore-core has a real Kotlin `Flow` property: `val data: Flow<T>` on `interface DataStore<T>`.
+			var library = new BuildItem ("AndroidMavenLibrary", "androidx.datastore:datastore-core-android");
+			library.Metadata.Add ("Version", "1.2.1");
+			library.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+			library.Metadata.Add ("VerifyDependencies", "false");
+
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { library },
+				PackageReferences = {
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core.Jvm", Version = "1.10.2.3" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+				},
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var code = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Datastore.Core.IDataStore.cs")));
+			Assert.Contains ("public static global::System.Collections.Generic.IAsyncEnumerable<global::Java.Lang.Object> DataAsAsyncEnumerable (this Androidx.Datastore.Core.IDataStore self, global::System.Threading.CancellationToken cancellationToken = default)", code);
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinFunctionTypesAsDelegates ()
+		{
+			// DataStore has `suspend fun DataStore<Preferences>.edit(transform: suspend (MutablePreferences) -> Unit): Preferences`.
+			var library = new BuildItem ("AndroidMavenLibrary", "androidx.datastore:datastore-preferences-core");
+			library.Metadata.Add ("Version", "1.0.0");
+			library.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { library },
+				PackageReferences = {
+					new Package { Id = "Xamarin.AndroidX.DataStore.Core", Version = "1.0.0.2" },
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core.Jvm", Version = "1.10.2.3" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+				},
+				// The jar contains generated protobuf classes that do not bind.
+				MetadataXml = """<metadata><remove-node path="/api/package[starts-with(@name, 'androidx.datastore.preferences') and @name != 'androidx.datastore.preferences.core']" /></metadata>""",
+				Sources = {
+					new BuildItem.Source ("Usage.cs") {
+						TextContent = () => """
+							static class Usage
+							{
+								static global::System.Threading.Tasks.Task<Androidx.Datastore.Preferences.Core.Preferences> Clear (AndroidX.DataStore.Core.IDataStore store) =>
+									Androidx.Datastore.Preferences.Core.PreferencesKt.EditAsync (store, preferences => preferences.Clear ());
+							}
+							""",
+					},
+				},
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // All tests download androidx.core:core into the same Maven cache
+		public void AndroidMavenLibrary_FailsDueToUnverifiedDependency ()
+		{
 			// Test that <AndroidMavenLibrary> triggers Java dependency verification
 			// <AndroidMavenLibrary Include="androidx.core:core" Version="1.9.0" Repository="Google" />
 			var item = new BuildItem ("AndroidMavenLibrary", "androidx.core:core");
@@ -1272,10 +1370,9 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			item.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
 
 			var proj = new XamarinAndroidBindingProject {
-				IsRelease = isRelease,
 				Jars = { item }
 			};
-			proj.SetRuntime (runtime);
+			proj.SetRuntime (AndroidRuntime.CoreCLR);
 
 			using (var b = CreateDllBuilder ()) {
 				b.ThrowOnBuildFailure = false;
@@ -1286,14 +1383,10 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			}
 		}
 
-		[Test]
-		public void AndroidMavenLibrary_IgnoreDependencyVerification ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DoNotParallelize] // All tests download androidx.core:core into the same Maven cache
+		public void AndroidMavenLibrary_IgnoreDependencyVerification ()
 		{
-			bool isRelease = runtime == AndroidRuntime.NativeAOT;
-			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
-				return;
-			}
-
 			// Test that <AndroidMavenLibrary VerifyDependencies="false"> ignores Java dependency verification
 			// <AndroidMavenLibrary Include="androidx.core:core" Version="1.9.0" Repository="Google"  VerifyDependencies="false"/>
 			var item = new BuildItem ("AndroidMavenLibrary", "androidx.core:core");
@@ -1303,24 +1396,19 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			item.Metadata.Add ("Bind", "false");
 
 			var proj = new XamarinAndroidBindingProject {
-				IsRelease = isRelease,
 				Jars = { item }
 			};
-			proj.SetRuntime (runtime);
+			proj.SetRuntime (AndroidRuntime.CoreCLR);
 
 			using (var b = CreateDllBuilder ()) {
 				Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
 			}
 		}
 
-		[Test]
-		public void AndroidMavenLibrary_AllDependenciesAreVerified ([Values (AndroidRuntime.CoreCLR, AndroidRuntime.NativeAOT)] AndroidRuntime runtime)
+		[TestMethod]
+		[DoNotParallelize] // All tests download androidx.core:core into the same Maven cache
+		public void AndroidMavenLibrary_AllDependenciesAreVerified ()
 		{
-			bool isRelease = runtime == AndroidRuntime.NativeAOT;
-			if (IgnoreUnsupportedConfiguration (runtime, release: isRelease)) {
-				return;
-			}
-
 			// Test that <AndroidMavenLibrary> triggers Java dependency verification and that
 			// all dependencies are verified via various supported mechanisms
 
@@ -1352,12 +1440,11 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 			var parcelable = new BuildItem ("AndroidIgnoredJavaDependency", "androidx.versionedparcelable:versionedparcelable:1.2.0");
 
 			var proj = new XamarinAndroidBindingProject {
-				IsRelease = isRelease,
 				Jars = { item, annotations_experimental_androidlib },
 				PackageReferences = { annotations_nuget },
 				OtherBuildItems = { concurrent, lifecycle, parcelable },
 			};
-			proj.SetRuntime (runtime);
+			proj.SetRuntime (AndroidRuntime.CoreCLR);
 
 			proj.AddReference (collection);
 			var collection_proj = proj.References.First ();
@@ -1375,6 +1462,143 @@ VNZXRob2RzLmphdmFQSwUGAAAAAAcABwDOAQAAVgMAAAAA
 				}
 				Assert.Fail ("Build should have succeeded.");
 			}
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinDefaultArgumentOverloads ()
+		{
+			// androidx.datastore:datastore-core-jvm has `class CorruptionException (message: String, cause: Throwable? = null)`.
+			// The NuGet packages for its dependencies match version 1.2.1.
+			var datastore = new BuildItem ("AndroidMavenLibrary", "androidx.datastore:datastore-core-jvm");
+			datastore.Metadata.Add ("Version", "1.2.1");
+			datastore.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { datastore },
+				PackageReferences = {
+					new Package { Id = "Xamarin.AndroidX.Annotation.Jvm", Version = "1.10.0.1" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core", Version = "1.11.0.1" },
+				},
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var cs_file = b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Datastore.Core.CorruptionException.cs"));
+			Assert.IsTrue (File.Exists (cs_file));
+			var code = File.ReadAllText (cs_file);
+			Assert.Contains ("public CorruptionException (string message) :", code);
+			Assert.Contains ("(Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V", code);
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinExtensionMethods ()
+		{
+			// androidx.datastore:datastore-core-jvm has `suspend fun <T> StorageConnection<T>.readData(): T` in `StorageConnectionKt`.
+			var datastore = new BuildItem ("AndroidMavenLibrary", "androidx.datastore:datastore-core-jvm");
+			datastore.Metadata.Add ("Version", "1.2.1");
+			datastore.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { datastore },
+				PackageReferences = {
+					new Package { Id = "Xamarin.AndroidX.Annotation.Jvm", Version = "1.10.0.1" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core", Version = "1.11.0.1" },
+				},
+				Sources = {
+					new BuildItem.Source ("Usage.cs") {
+						TextContent = () => """
+							using Androidx.Datastore.Core;
+
+							static class Usage
+							{
+								static Java.Lang.Object Read (IStorageConnection connection, Kotlin.Coroutines.IContinuation continuation) =>
+									connection.ReadData (continuation);
+
+								static System.Threading.Tasks.Task<Java.Lang.Object> ReadAsync (IStorageConnection connection) =>
+									connection.ReadDataAsync ();
+							}
+							""",
+					},
+				},
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var cs_file = b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Datastore.Core.StorageConnectionKt.cs"));
+			Assert.IsTrue (File.Exists (cs_file));
+			Assert.Contains ("public static partial class StorageConnectionKtExtensions", File.ReadAllText (cs_file));
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinCompanionMembers ()
+		{
+			// okio has `Timeout.Companion.minTimeout ()`.
+			var okio = new BuildItem ("AndroidMavenLibrary", "com.squareup.okio:okio-jvm");
+			okio.Metadata.Add ("Version", "3.18.2");
+			okio.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+
+			// Most of okio does not bind without more Metadata.xml fixes, so keep only `Timeout`.
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { okio },
+				PackageReferences = {
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+				},
+				MetadataXml = """
+					<metadata>
+					  <remove-node path="/api/package[@name!='okio']" />
+					  <remove-node path="/api/package[@name='okio']/*[@name!='Timeout' and @name!='Timeout.Companion']" />
+					</metadata>
+					""",
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var timeout = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Okio.Timeout.cs")));
+			Assert.Contains ("public static long MinTimeout (long aNanos, long bNanos)", timeout);
+		}
+
+		[TestMethod]
+		[DoNotParallelize] // Shares the Maven cache with the other AndroidMavenLibrary tests
+		public void KotlinDataClassDeconstruct ()
+		{
+			// androidx.paging:paging-common-jvm has `data class LoadStates (val refresh: LoadState, val prepend: LoadState, val append: LoadState)`
+			// and the generic `data class PagingSource.LoadResult.Page<Key, Value> (val data: List<Value>, val prevKey: Key?, ...)`.
+			var paging = new BuildItem ("AndroidMavenLibrary", "androidx.paging:paging-common-jvm");
+			paging.Metadata.Add ("Version", "3.3.6");
+			paging.Metadata.Add ("Repository", TestEnvironment.DotNetPublicMaven);
+
+			var proj = new XamarinAndroidBindingProject {
+				Jars = { paging },
+				PackageReferences = {
+					new Package { Id = "Xamarin.AndroidX.Annotation.Jvm", Version = "1.10.0.1" },
+					new Package { Id = "Xamarin.AndroidX.Arch.Core.Common", Version = "2.2.0.21" },
+					new Package { Id = "Xamarin.Kotlin.StdLib", Version = "2.4.0.1" },
+					new Package { Id = "Xamarin.KotlinX.Coroutines.Core", Version = "1.11.0.1" },
+				},
+				// Remove types that do not compile in a raw binding; they are not data classes.
+				MetadataXml = """
+					<metadata>
+						<remove-node path="/api/package[@name='androidx.paging']/*[@name='PagedList' or @name='ContiguousPagedList' or @name='ItemSnapshotList' or @name='PagingSourceFactory' or @name='InvalidatingPagingSourceFactory' or starts-with(@name, 'PagingSource.LoadParams.')]" />
+					</metadata>
+					""",
+			};
+
+			using var b = CreateDllBuilder ();
+			Assert.IsTrue (b.Build (proj), "Build should have succeeded.");
+
+			var code = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Paging.LoadStates.cs")));
+			Assert.Contains ("public void Deconstruct (out global::Androidx.Paging.LoadState refresh, out global::Androidx.Paging.LoadState prepend, out global::Androidx.Paging.LoadState append)", code);
+
+			code = File.ReadAllText (b.Output.GetIntermediaryPath (Path.Combine ("generated", "src", "Androidx.Paging.PagingSource.cs")));
+			Assert.Contains ("public void Deconstruct (out global::System.Collections.IList data, out global::Java.Lang.Object prevKey, out global::Java.Lang.Object nextKey, out int itemsBefore, out int itemsAfter)", code);
 		}
 	}
 }

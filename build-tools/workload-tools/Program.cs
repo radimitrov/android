@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.Android.Build.Tasks;
+using Microsoft.Build.Framework;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
 
 namespace Xamarin.Android.BuildTools
@@ -54,7 +55,7 @@ namespace Xamarin.Android.BuildTools
 				var installs = new XElement ("ItemGroup");
 				var resolvedPacks = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
 				var packages = packageDirectories.Where (Directory.Exists).SelectMany (d => Directory.GetFiles (d, "*.nupkg"))
-					.ToDictionary (Path.GetFileName, StringComparer.OrdinalIgnoreCase);
+					.ToDictionary (p => Path.GetFileName (p), StringComparer.OrdinalIgnoreCase);
 				foreach (var packId in packIds.Distinct ()) {
 					var pack = resolver.TryGetPackInfo (packId);
 					if (pack == null)
@@ -120,7 +121,7 @@ namespace Xamarin.Android.BuildTools
 						new XElement ("Touch", new XAttribute ("Files", "%(_WorkloadPack.Destination)/%(_WorkloadPack.PackageFileName).installed"),
 							new XAttribute ("AlwaysCreate", "true")))));
 				Directory.CreateDirectory (Path.GetDirectoryName (outputProject) ?? throw new InvalidDataException ("The output project has no directory."));
-				Files.CopyIfStringChanged (project.ToString (), outputProject);
+				Files.CopyIfStringChanged (project.ToString (), new AbsolutePath (outputProject));
 				return 0;
 			} catch (Exception ex) {
 				Console.Error.WriteLine ($"Workload dependency resolution failed: {ex}");
@@ -139,7 +140,7 @@ namespace Xamarin.Android.BuildTools
 				return false;
 			try {
 				var files = JsonSerializer.Deserialize<string []> (contents);
-				return files != null && files.Length > 0 && files.All (path => !string.IsNullOrEmpty (path) && File.Exists (Files.GetArchiveExtractionPath (directory, path)));
+				return files != null && files.Length > 0 && files.All (path => !string.IsNullOrEmpty (path) && File.Exists (Files.GetArchiveExtractionPath (new AbsolutePath (directory), path).Value));
 			} catch (JsonException) {
 				return false;
 			}
@@ -152,7 +153,7 @@ namespace Xamarin.Android.BuildTools
 				.Where (entry => !entry.FullName.EndsWith ("/", StringComparison.Ordinal) && !entry.FullName.EndsWith ("\\", StringComparison.Ordinal))
 				.Select (entry => entry.FullName)
 				.ToArray ();
-			if (files.Length == 0 || files.Any (path => !File.Exists (Files.GetArchiveExtractionPath (directory, path))))
+			if (files.Length == 0 || files.Any (path => !File.Exists (Files.GetArchiveExtractionPath (new AbsolutePath (directory), path).Value)))
 				throw new InvalidDataException ($"Workload pack '{package}' was not fully extracted to '{directory}'.");
 			File.WriteAllText (Path.Combine (directory, $"{fileName}.installed"), JsonSerializer.Serialize (files));
 		}
@@ -171,9 +172,9 @@ namespace Xamarin.Android.BuildTools
 			if (!File.Exists (permissionsFile))
 				return;
 			foreach (var entry in XDocument.Load (permissionsFile).Descendants ("File")) {
-				var path = (string) entry.Attribute ("Path") ?? throw new InvalidDataException ("A file permission entry has no path.");
-				var permission = (string) entry.Attribute ("Permission") ?? throw new InvalidDataException ("A file permission entry has no mode.");
-				File.SetUnixFileMode (Files.GetArchiveExtractionPath (directory, path), (UnixFileMode) Convert.ToInt32 (permission, 8));
+				var path = (string?) entry.Attribute ("Path") ?? throw new InvalidDataException ("A file permission entry has no path.");
+				var permission = (string?) entry.Attribute ("Permission") ?? throw new InvalidDataException ("A file permission entry has no mode.");
+				File.SetUnixFileMode (Files.GetArchiveExtractionPath (new AbsolutePath (directory), path), (UnixFileMode) Convert.ToInt32 (permission, 8));
 			}
 		}
 

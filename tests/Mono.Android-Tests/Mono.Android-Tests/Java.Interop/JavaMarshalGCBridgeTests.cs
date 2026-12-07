@@ -104,7 +104,8 @@ public class JavaMarshalGCBridgeTests
 		Type handleContext = typeof (HandleContext);
 		Assert.AreEqual (0, Marshal.OffsetOf (handleContext, "identityHashCode").ToInt32 ());
 		Assert.AreEqual (IntPtr.Size, Marshal.OffsetOf (handleContext, "controlBlock").ToInt32 ());
-		Assert.AreEqual (IntPtr.Size * 2, Marshal.SizeOf<HandleContext> ());
+		Assert.AreEqual (IntPtr.Size * 2, Marshal.OffsetOf (handleContext, "componentIndex").ToInt32 ());
+		Assert.AreEqual (IntPtr.Size * 3, Marshal.SizeOf<HandleContext> ());
 
 		Type controlBlock = typeof (HandleContext.JniObjectReferenceControlBlock);
 		Assert.AreEqual (0, Marshal.OffsetOf (controlBlock, "handle").ToInt32 ());
@@ -169,8 +170,7 @@ public class JavaMarshalGCBridgeTests
 			CreatePeerCycle (roots, out first, out second, out ulong firstHandle, out ulong secondHandle);
 			await GCBridgeTestHelpers.WaitForBridgeRoundsAsync (testContext.CancellationToken);
 
-			Assert.IsTrue (first.TryGetTarget (out _) && second.TryGetTarget (out _),
-				"All peers in the managed cycle should survive while Java roots one peer.");
+			AssertPeersAreAlive (first, second);
 			AssertCycleSurvivedJavaCollection (listener, firstHandle, secondHandle);
 		} finally {
 			roots.Dispose ();
@@ -179,6 +179,14 @@ public class JavaMarshalGCBridgeTests
 		await GCBridgeTestHelpers.CollectUnreachablePeersAsync (testContext.CancellationToken);
 		Assert.IsFalse (first.TryGetTarget (out _) || second.TryGetTarget (out _),
 			"Both peers should be collected after releasing the Java root.");
+	}
+
+	[MethodImpl (MethodImplOptions.NoInlining)]
+	static void AssertPeersAreAlive (WeakReference<BridgeCyclePeer> first, WeakReference<BridgeCyclePeer> second)
+	{
+		// Keep TryGetTarget's strong-reference temporaries out of the async frame used during collection.
+		Assert.IsTrue (first.TryGetTarget (out _) && second.TryGetTarget (out _),
+			"All peers in the managed cycle should survive while Java roots one peer.");
 	}
 
 	[MethodImpl (MethodImplOptions.NoInlining)]

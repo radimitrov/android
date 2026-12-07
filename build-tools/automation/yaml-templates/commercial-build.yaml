@@ -51,6 +51,8 @@ steps:
   workingDirectory: ${{ parameters.xaSourcePath }}
   displayName: macOS signing - add runtime entitlements
   condition: and(succeeded(), and(startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.DefinitionName'], 'Xamarin.Android')))
+  env:
+    MSBUILDENABLEMULTITHREADED: '0'
 
 - script: dotnetup dotnet pack Microsoft.Android.slnx --no-build -c $(XA.Build.Configuration) ${{ parameters.makeMSBuildArgs }} -bl:bin/Build$(XA.Build.Configuration)/pack.binlog
   workingDirectory: ${{ parameters.xaSourcePath }}

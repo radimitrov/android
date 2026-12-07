@@ -38,8 +38,17 @@ namespace MonoDroid.Generation
 			}
 		}
 
-		readonly SortedSet<string> jni_marshal_delegates = new SortedSet<string> ();
+		readonly SortedSet<string> jni_marshal_delegates = new SortedSet<string> (StringComparer.Ordinal);
 		readonly Lock jni_marshal_delegates_lock = new Lock ();
+
+		// Set when a Kotlin `suspend` function gets a `*Async` wrapper; see KotlinCoroutinesHelper.
+		internal bool UsesKotlinCoroutines { get; set; }
+
+		// Set when a Kotlin `Flow<T>` gets an `*AsAsyncEnumerable` wrapper; see KotlinCoroutinesHelper.
+		internal bool UsesKotlinFlows { get; set; }
+
+		// `IFunctionN` arities that KotlinFunctionOverload wraps; see KotlinFunctionsHelper.
+		internal SortedSet<int> KotlinFunctionArities { get; } = new SortedSet<int> ();
 
 		public string ApiXmlFile { get; set; }
 		public bool UseGlobal { get; set; }
@@ -85,11 +94,20 @@ namespace MonoDroid.Generation
 
 		public List<NamespaceTransform> NamespaceTransforms { get; } = new List<NamespaceTransform> ();
 
+		static bool IsValueTypeEnum (ISymbol symbol) => symbol != null && symbol.IsEnum && !symbol.IsArray;
+
+		internal bool IsNonNullableReferenceType (ReturnValue symbol) =>
+			SupportNullableReferenceTypes &&
+			symbol.NotNull &&
+			!symbol.IsKotlinInlineClass &&
+			!IsValueTypeEnum (symbol.Symbol) &&
+			GetNullable (symbol.FullName).Length > 0;
+
 		public string GetTypeReferenceName (Field field)
 		{
 			var name = GetOutputName (field.Symbol.FullName);
 
-			if (field.NotNull || field.Symbol.IsEnum)
+			if (field.NotNull || IsValueTypeEnum (field.Symbol))
 				return name;
 
 			return name + GetNullable (field.Symbol.FullName);
@@ -99,7 +117,7 @@ namespace MonoDroid.Generation
 		{
 			var name = GetOutputName (symbol.Type);
 
-			if (symbol.NotNull || symbol.Symbol.IsEnum)
+			if (symbol.NotNull || IsValueTypeEnum (symbol.Symbol))
 				return name;
 
 			return name + GetNullable (symbol.Type);
@@ -109,7 +127,7 @@ namespace MonoDroid.Generation
 		{
 			var name = GetOutputName (symbol.FullName);
 
-			if (symbol.NotNull || symbol.Symbol.IsEnum)
+			if (symbol.NotNull || IsValueTypeEnum (symbol.Symbol))
 				return name;
 
 			return name + GetNullable (symbol.FullName);
@@ -128,7 +146,7 @@ namespace MonoDroid.Generation
 		{
 			if (field.Symbol is KotlinInlineClassBoxedSymbol)
 				return string.Empty;
-			if (field.NotNull || field.Symbol.IsEnum)
+			if (field.NotNull || IsValueTypeEnum (field.Symbol))
 				return NullForgivingOperator;
 
 			return string.Empty;
@@ -138,7 +156,7 @@ namespace MonoDroid.Generation
 		{
 			if (symbol.IsKotlinInlineClass)
 				return string.Empty;
-			if (symbol.NotNull || symbol.Symbol.IsEnum)
+			if (symbol.NotNull || IsValueTypeEnum (symbol.Symbol))
 				return NullForgivingOperator;
 
 			return string.Empty;
@@ -148,7 +166,7 @@ namespace MonoDroid.Generation
 		{
 			if (symbol.IsKotlinInlineClass)
 				return string.Empty;
-			if (symbol.NotNull || symbol.Symbol.IsEnum)
+			if (symbol.NotNull || IsValueTypeEnum (symbol.Symbol))
 				return NullForgivingOperator;
 
 			return string.Empty;
