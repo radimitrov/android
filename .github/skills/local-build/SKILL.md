@@ -19,10 +19,12 @@ dotnetup dotnet build Microsoft.Android.slnx -c Debug -bl:bin/BuildDebug/local-b
 Use the same commands on Windows.
 
 - The solution build prepares prerequisites, initializes `external/android-api-docs`, builds extra API levels, and configures the local workload.
+- `.gitmodules` makes new API documentation clones shallow, including in CI. Prepare also sets the depth when fetching a pinned commit that is not the remote branch tip.
 - Pass extra MSBuild flags directly to `dotnetup dotnet build`.
 - On failure, read the captured `bin/Build<cfg>/local-build.binlog` (see "Analysis commands" in `.github/skills/ci-status/references/binlog-analysis.md`) rather than re-running verbosely.
 - `dotnet-local.sh` defaults to Debug workloads; set `CONFIGURATION=Release` for Release workloads and also pass `-c Release` to build/test commands. On Windows, set the environment variable and use `dotnet-local.cmd`.
 - An installed shared SDK does not mean the repository's Android packs or test assemblies have been built.
+- If preparation stops because `adb` from the shared platform-tools is in use, ask the user before you stop ADB; other sessions use it.
 
 ## Rebuild only what changed
 
@@ -30,6 +32,7 @@ Use the same commands on Windows.
 |---|---|
 | `src/Xamarin.Android.Build.Tasks/` (tasks, `.targets`) | `./dotnet-local.sh build src/Xamarin.Android.Build.Tasks/Xamarin.Android.Build.Tasks.csproj -c <cfg>`, where `<cfg>` matches the SDK and tests (it defaults to Debug and outputs into that configuration's local SDK) |
 | Standalone libraries (`Microsoft.Android.Build.BaseTasks`, `Xamarin.Android.Tools.AndroidSdk`, `Microsoft.Android.Build.Tasks`, Java.Interop tooling, `generator`) | `dotnetup dotnet build` / `dotnetup dotnet test` the project; no local Android build needed |
+| `src/Mono.Android/` | `./dotnet-local.sh build src/Mono.Android/Mono.Android.csproj -c <cfg>`; local builds skip analyzers. Use `-p:RunAnalyzersDuringBuild=true` before pushing changes to run the analyzers, including PublicAPI, trimming/AOT, and .NET code quality checks. CI runs analyzers. |
 | Bindings, native runtime, packaging, or unsure | `dotnetup dotnet build Microsoft.Android.slnx -c <cfg>` (incremental; configuration defaults to Debug) |
 
 ## Known issues

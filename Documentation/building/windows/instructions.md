@@ -31,10 +31,17 @@ pinned in `global.json`.
 
     The solution automatically prepares build dependencies, builds the configured
     Android API levels and ABIs, and configures the local Android workload.
+    Preparation initializes `external/android-api-docs` with a shallow clone
+    because the build only needs its checked-out files.
     No build wrapper or separate preparation command is needed. Use `-c Release`
     for a Release build.
 
 After the solution has built successfully, you can use `dotnet-local.cmd` to create and build Android projects.
+
+`ConfigureLocalWorkload` installs prerequisite workloads, then generates pack
+lists and packs templates in parallel. It skips `WorkloadDependencies.json`,
+which describes JDK and Android SDK requirements for external tools.
+Solution Pack still includes this file in the workload manifest package.
 
 [developer-prompt]: https://docs.microsoft.com/dotnet/framework/tools/developer-command-prompt-for-vs
 
@@ -109,6 +116,9 @@ be built with e.g.:
     dotnet-local.cmd build Microsoft.Android-Tests.slnx /restore /p:Configuration=Debug /bl:bin\TestDebug\msbuild-build-tests.binlog
 
 For Release tests, set `CONFIGURATION=Release` and pass `-c Release`.
+
+*Troubleshooting*: Ensure you check your .NET version (`dotnet --version`)
+and path for the proper version of `dotnet`.
 
 ## Running Unit Tests
 
