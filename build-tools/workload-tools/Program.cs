@@ -36,9 +36,13 @@ namespace Xamarin.Android.BuildTools
 				var localProvider = new SdkDirectoryWorkloadManifestProvider (packRoot, sdkVersion, null, null);
 				var provider = new LocalManifestProvider (sdkProvider, localProvider, manifestDirectory);
 				var resolver = WorkloadResolver.Create (provider, sdkRoot, sdkVersion, null, _ => null);
+				using var manifest = JsonDocument.Parse (File.ReadAllText (Path.Combine (manifestDirectory, "WorkloadManifest.json")));
+				var androidManifestVersion = manifest.RootElement.GetProperty ("version").GetString ();
+				// Source packs use the short version, unlike their distribution-version manifest directory.
+				var sourceAndroidManifest = androidManifestVersion != Path.GetFileName (Path.TrimEndingDirectorySeparator (manifestDirectory));
+				var androidPacks = manifest.RootElement.GetProperty ("packs");
 				var workloadIds = new List<WorkloadId> ();
 				if (args [6] == "dependencies") {
-					using var manifest = JsonDocument.Parse (File.ReadAllText (Path.Combine (manifestDirectory, "WorkloadManifest.json")));
 					foreach (var dependency in manifest.RootElement.GetProperty ("workloads").GetProperty ("android").GetProperty ("extends").EnumerateArray ()) {
 						var name = dependency.GetString () ?? throw new InvalidDataException ("A workload dependency has no name.");
 						workloadIds.Add (new WorkloadId (name));
@@ -54,8 +58,9 @@ namespace Xamarin.Android.BuildTools
 				var downloads = new Dictionary<string, List<string>> (StringComparer.OrdinalIgnoreCase);
 				var installs = new XElement ("ItemGroup");
 				var resolvedPacks = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
-				var packages = packageDirectories.Where (Directory.Exists).SelectMany (d => Directory.GetFiles (d, "*.nupkg"))
-					.ToDictionary (p => Path.GetFileName (p), StringComparer.OrdinalIgnoreCase);
+				var packages = new Dictionary<string, string> (StringComparer.OrdinalIgnoreCase);
+				foreach (var package in packageDirectories.Where (Directory.Exists).SelectMany (d => Directory.GetFiles (d, "*.nupkg")))
+					packages.TryAdd (Path.GetFileName (package), package);
 				foreach (var packId in packIds.Distinct ()) {
 					var pack = resolver.TryGetPackInfo (packId);
 					if (pack == null)
@@ -68,6 +73,20 @@ namespace Xamarin.Android.BuildTools
 					var fileName = $"{id}.{version}.nupkg";
 					if (!resolvedPacks.Add (fileName))
 						continue;
+					var packed = pack.Kind == WorkloadPackKind.Template || pack.Kind == WorkloadPackKind.Library;
+					var destination = pack.Kind switch {
+						WorkloadPackKind.Template => Path.Combine (packRoot, "template-packs"),
+						WorkloadPackKind.Library => Path.Combine (packRoot, "library-packs"),
+						WorkloadPackKind.Tool => Path.Combine (packRoot, "tool-packs", pack.ResolvedPackageId, pack.Version),
+						WorkloadPackKind.Sdk or WorkloadPackKind.Framework => Path.Combine (packRoot, "packs", pack.ResolvedPackageId, pack.Version),
+						_ => throw new InvalidDataException ($"Unknown workload pack kind: {pack.Kind}"),
+					};
+					var marker = Path.Combine (destination, $"{fileName}.installed");
+					if (args [6] != "android" && !File.Exists (marker) && sourceAndroidManifest && pack.Version == androidManifestVersion &&
+							androidPacks.TryGetProperty (packId.ToString (), out _) &&
+							(packed ? File.Exists (Path.Combine (destination, fileName)) : Directory.Exists (destination)))
+						continue;
+
 					string source;
 					if (packages.TryGetValue (fileName, out var localPackage)) {
 						source = localPackage;
@@ -79,18 +98,10 @@ namespace Xamarin.Android.BuildTools
 						versions.Add ($"[{pack.Version}]");
 						source = $"$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)')){id}/{version}/{fileName}";
 					}
-					var packed = pack.Kind == WorkloadPackKind.Template || pack.Kind == WorkloadPackKind.Library;
-					var destination = pack.Kind switch {
-						WorkloadPackKind.Template => Path.Combine (packRoot, "template-packs"),
-						WorkloadPackKind.Library => Path.Combine (packRoot, "library-packs"),
-						WorkloadPackKind.Tool => Path.Combine (packRoot, "tool-packs", pack.ResolvedPackageId, pack.Version),
-						WorkloadPackKind.Sdk or WorkloadPackKind.Framework => Path.Combine (packRoot, "packs", pack.ResolvedPackageId, pack.Version),
-						_ => throw new InvalidDataException ($"Unknown workload pack kind: {pack.Kind}"),
-					};
-					var marker = Path.Combine (destination, $"{fileName}.installed");
 					if (File.Exists (marker) && !HasInstalledFiles (destination, fileName, packed)) {
 						Console.WriteLine ($"Reinstalling incomplete workload pack '{pack.ResolvedPackageId}'.");
-						File.Delete (marker);
+						// Retain ownership so an incomplete extraction cannot be mistaken for a source-built pack.
+						File.SetLastWriteTimeUtc (marker, DateTime.UnixEpoch);
 					}
 					installs.Add (new XElement ("_WorkloadPack", new XAttribute ("Include", source),
 						new XElement ("Destination", destination),
@@ -109,7 +120,6 @@ namespace Xamarin.Android.BuildTools
 						new XAttribute ("Condition", "'@(_WorkloadPack->Count())' != '0'"),
 						new XAttribute ("Inputs", $"@(_WorkloadPack);$(MSBuildThisFileFullPath);{toolPath}"),
 						new XAttribute ("Outputs", "%(_WorkloadPack.Destination)/%(_WorkloadPack.PackageFileName).installed"),
-						new XElement ("Delete", new XAttribute ("Files", "%(_WorkloadPack.Destination)/%(_WorkloadPack.PackageFileName).installed")),
 						new XElement ("Unzip", new XAttribute ("SourceFiles", "@(_WorkloadPack)"),
 							new XAttribute ("DestinationFolder", "%(_WorkloadPack.Destination)"),
 							new XAttribute ("Condition", "'%(_WorkloadPack.Packed)' != 'true'")),
