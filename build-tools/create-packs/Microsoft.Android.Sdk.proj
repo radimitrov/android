@@ -59,8 +59,8 @@ native runtimes. Projects get it through the Microsoft.Android NuGet.
     <ItemGroup>
       <_AndroidRuntimeAbi Include="@(AndroidSupportedTargetJitAbi)" Condition=" '%(AndroidSupportedTargetJitAbi.SupportCoreCLR)' == 'true' " AndroidRuntime="CoreCLR" RuntimeFlavorDirName="$(_CLRRuntimeFlavorDirName)" />
       <_AndroidRuntimeAbi Include="@(AndroidSupportedTargetJitAbi)" Condition=" '%(AndroidSupportedTargetJitAbi.SupportNativeAOT)' == 'true' " AndroidRuntime="NativeAOT" RuntimeFlavorDirName="$(_NativeAotRuntimeFlavorDirName)" />
-      <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libnet-android.debug.so')"            Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'CoreCLR' " />
-      <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libnet-android.release.so')"          Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'CoreCLR' " />
+      <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libdotnet-android.debug.so')"            Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'CoreCLR' " />
+      <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libdotnet-android.release.so')"          Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'CoreCLR' " />
       <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libnaot-android.debug-static-debug.a')"     Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'NativeAOT' " />
       <_AndroidNativeRuntimeFile Include="@(_AndroidRuntimeAbi->'$(NativeRuntimeOutputRootDir)%(RuntimeFlavorDirName)\%(AndroidRID)\libnaot-android.release-static-release.a')" Condition=" '%(_AndroidRuntimeAbi.AndroidRuntime)' == 'NativeAOT' " />
       <!-- System library stubs and toolchain libraries, used by both runtimes for native linking -->
